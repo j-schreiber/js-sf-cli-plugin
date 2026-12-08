@@ -156,9 +156,7 @@ export default class GarbageCollector extends EventEmitter {
     if (!packageIds || packageIds.length === 0) {
       return [];
     }
-    const package2s = await this.devhubQueryRunner!.fetchRecords<Package2>(
-      `${PACKAGE_2} WHERE ${QueryBuilder.buildParamListFilter('Id', packageIds)}`
-    );
+    const package2s = await this.queryPackage2s(packageIds);
     const resolvedIds: string[] = [];
     package2s.forEach((p2) => {
       this.emitResolveStatus(messages.getMessage('infos.resolved-package-id', [p2.Id, p2.SubscriberPackageId]));
@@ -171,6 +169,24 @@ export default class GarbageCollector extends EventEmitter {
       );
     });
     return package2s;
+  }
+
+  private async queryPackage2s(packageIds: string[]): Promise<Package2[]> {
+    try {
+      return await this.devhubQueryRunner!.fetchRecords<Package2>(
+        `${PACKAGE_2} WHERE ${QueryBuilder.buildParamListFilter('Id', packageIds)}`
+      );
+    } catch (err) {
+      // a sandbox, an org that is not a devhub or a user without packaging permissions
+      // cannot query Package2 ("sObject type 'Package2' is not supported")
+      throw messages.createError(
+        'DevhubCannotQueryPackages',
+        [this.devhubConnection!.getUsername()],
+        [],
+        2,
+        err instanceof Error ? err : undefined
+      );
+    }
   }
 
   private async resolveSubscriberPackage(members: Package2Member[]): Promise<void> {

@@ -185,6 +185,29 @@ describe('garbage collector', () => {
       });
     });
 
+    it('throws a descriptive error if the devhub cannot query Package2', async () => {
+      // Arrange
+      const devhubCon = await $$.devHub.getConnection();
+      $$.coreTestContext.SANDBOX.stub(devhubCon.tooling, 'query').rejects(
+        new Error("sObject type 'Package2' is not supported.")
+      );
+      const collector = new GarbageCollector(await $$.targetOrg.getConnection(), devhubCon);
+
+      // Act & Assert
+      try {
+        await collector.export({ packages: ['0Ho000000000001AAA'] });
+        expect.fail('Expected DevhubCannotQueryPackagesError');
+      } catch (err) {
+        expect((err as SfError).name).to.equal('DevhubCannotQueryPackagesError');
+        expect((err as SfError).message).to.equal(
+          messages.getMessage('DevhubCannotQueryPackages', [$$.devHub.username])
+        );
+        expect((err as SfError).actions).to.have.length(3);
+        expect((err as SfError).exitCode).to.equal(2);
+        expect((err as SfError).cause).to.have.property('message', "sObject type 'Package2' is not supported.");
+      }
+    });
+
     it('filters package members by package name without a devhub', async () => {
       // Arrange
       $$.apiMocks.PACKAGED_FLOWS = { records: [], totalSize: 0, done: true };

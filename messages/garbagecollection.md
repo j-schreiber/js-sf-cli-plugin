@@ -46,9 +46,19 @@ Could not resolve %s (Package2) to its corresponding SubscriberPackageId (033). 
 
 Packages filter contains package ids (0Ho), but no Devhub was provided.
 
+# DevhubCannotQueryPackages
+
+Failed to resolve package ids (0Ho) on DevHub %s: Package2 cannot be queried.
+
+# DevhubCannotQueryPackages.actions
+
+- Make sure the DevHub is set correctly. It is taken from --devhub-org (-v), your default target-dev-hub, or your target org, if it is a DevHub.
+- The DevHub must own the package and your user needs the "Create and Update Second-Generation Packages" permission.
+- Filter by package name, namespace or subscriber package id (033) instead. They don't need a DevHub.
+
 # provide-valid-devhub-with-filter
 
-Provide a valid DevHub to resolve package ids (0Ho). Alternatively, filter by package name, namespace or subscriber package id (033), which don't need a DevHub.
+Provide a valid DevHub with --devhub-org (-v) to resolve package ids (0Ho). Alternatively, filter by package name, namespace or subscriber package id (033), which don't need a DevHub.
 
 # infos.resolved-package-name
 
