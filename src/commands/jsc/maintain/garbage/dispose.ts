@@ -1,6 +1,5 @@
 import { SfCommand, Flags } from '@salesforce/sf-plugins-core';
 import { Connection, Messages } from '@salesforce/core';
-import { CommandStatusEvent } from '../../../../common/comms/processingEvents.js';
 import {
   GarbageCollectionUx,
   GarbageCollector,
@@ -55,9 +54,8 @@ export default class JscMaintainGarbageDispose extends SfCommand<GarbageDisposeR
     const orgConnection = flags['target-org'].getConnection(flags['api-version']);
     const devhubConnection = resolveDevhub(flags['target-org'], flags['devhub-org'], flags['api-version']);
     const collector = GarbageCollector.newInstance(orgConnection, devhubConnection);
-    collector.on('resolveMemberStatus', (payload: CommandStatusEvent) => {
-      this.info(payload.message!);
-    });
+    collector.on('info', (message) => this.log(message));
+    collector.on('warning', (warning) => this.warn(warning));
     const garbage = await collector.export({
       includeOnly: flags['metadata-type'],
       ...(await resolvePackageFilter((msg) => this.info(msg), flags.package)),

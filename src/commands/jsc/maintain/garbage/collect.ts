@@ -1,6 +1,5 @@
 import { SfCommand, Flags } from '@salesforce/sf-plugins-core';
 import { Messages } from '@salesforce/core';
-import { CommandStatusEvent } from '../../../../common/comms/processingEvents.js';
 import { manifestOutputDirFlag, outputFormatFlag, OutputFormats } from '../../../../common/jscSfCommandFlags.js';
 import PackageManifestDirectory from '../../../../common/packageManifestDirectory.js';
 import type { PackageGarbageResult } from '../../../../garbage-collection/types.js';
@@ -55,9 +54,8 @@ export default class JscMaintainGarbageCollect extends SfCommand<PackageGarbageR
     const orgConnection = flags['target-org'].getConnection(flags['api-version']);
     const devhubConnection = resolveDevhub(flags['target-org'], flags['devhub-org'], flags['api-version']);
     const collector = GarbageCollector.newInstance(orgConnection, devhubConnection);
-    collector.on('resolveMemberStatus', (payload: CommandStatusEvent) => {
-      this.info(payload.message!);
-    });
+    collector.on('info', (message) => this.log(message));
+    collector.on('warning', (warning) => this.warn(warning));
     const deprecatedPackageMembers = await collector.export({
       includeOnly: flags['metadata-type'],
       ...(await resolvePackageFilter((msg) => this.info(msg), flags.package)),

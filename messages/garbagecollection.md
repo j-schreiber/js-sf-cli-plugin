@@ -40,15 +40,15 @@ Resolved %s (Package2) to %s (SubscriberPackage)
 
 # warnings.failed-to-resolved-package-id
 
-Could not resolve %s (Package2) to its corresponding SubscriberPackageId (033). The Id does not exist on DevHub (%s). Did you use the correct DevHub? Package aliases are resolved as package names on the target org instead, other ids are ignored for filtering package members.
+Could not resolve package id %s: It does not exist on DevHub %s.
 
 # warnings.no-devhub-for-package-ids
 
-No DevHub found, package ids (0Ho) are not resolved: %s. Provide a DevHub with --devhub-org (-v) or set a default target-dev-hub. Package aliases are resolved as package names on the target org instead.
+Could not resolve package ids without a DevHub: %s.
 
 # warnings.devhub-cannot-query-packages
 
-DevHub %s cannot query Package2, package ids (0Ho) are not resolved: %s. The DevHub is taken from --devhub-org (-v), your default target-dev-hub, or your target org, if it is a DevHub. It must own the package and your user needs the "Create and Update Second-Generation Packages" permission. Package aliases are resolved as package names on the target org instead. Error: %s
+Could not resolve package ids %s, because DevHub %s cannot query Package2.
 
 # infos.resolved-package-name
 
@@ -56,7 +56,7 @@ Resolved %s to installed package %s (SubscriberPackage)
 
 # warnings.failed-to-resolve-package-name
 
-Could not resolve %s to an installed package on %s. Use the name or namespace of an installed package. It will be ignored for filtering package members.
+Could not resolve %s to an installed package on %s. It is ignored for filtering package members.
 
 # errors.no-package-resolved
 
