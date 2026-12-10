@@ -74,7 +74,7 @@ EXAMPLES
     $ sf jsc apex schedule export -j "Auto" -d tmp/dev
 ```
 
-_See code: [src/commands/jsc/apex/schedule/export.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/apex/schedule/export.ts)_
+_See code: [src/commands/jsc/apex/schedule/export.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/apex/schedule/export.ts)_
 
 ## `sf jsc apex schedule manage`
 
@@ -121,7 +121,7 @@ FLAG DESCRIPTIONS
     the command may still fail, when run without this flag.
 ```
 
-_See code: [src/commands/jsc/apex/schedule/manage.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/apex/schedule/manage.ts)_
+_See code: [src/commands/jsc/apex/schedule/manage.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/apex/schedule/manage.ts)_
 
 ## `sf jsc apex schedule start`
 
@@ -185,7 +185,7 @@ FLAG DESCRIPTIONS
     messages. If this doesn't help, use the --trace flag to output full debug logs from the execution.
 ```
 
-_See code: [src/commands/jsc/apex/schedule/start.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/apex/schedule/start.ts)_
+_See code: [src/commands/jsc/apex/schedule/start.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/apex/schedule/start.ts)_
 
 ## `sf jsc apex schedule stop`
 
@@ -250,7 +250,7 @@ FLAG DESCRIPTIONS
     messages. If this doesn't help, use the --trace flag to output full debug logs from the execution.
 ```
 
-_See code: [src/commands/jsc/apex/schedule/stop.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/apex/schedule/stop.ts)_
+_See code: [src/commands/jsc/apex/schedule/stop.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/apex/schedule/stop.ts)_
 
 ## `sf jsc data export`
 
@@ -284,7 +284,7 @@ EXAMPLES
   $ sf jsc data export
 ```
 
-_See code: [src/commands/jsc/data/export.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/data/export.ts)_
+_See code: [src/commands/jsc/data/export.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/data/export.ts)_
 
 ## `sf jsc maintain field-usage analyse`
 
@@ -386,7 +386,7 @@ FLAG DESCRIPTIONS
     some fields are ignored during analysis. For more information on those fields, use this flag.
 ```
 
-_See code: [src/commands/jsc/maintain/field-usage/analyse.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/maintain/field-usage/analyse.ts)_
+_See code: [src/commands/jsc/maintain/field-usage/analyse.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/maintain/field-usage/analyse.ts)_
 
 ## `sf jsc maintain flow-export obsolete`
 
@@ -443,7 +443,7 @@ FLAG DESCRIPTIONS
     number of versions. Only modifies the formatted output table, not the JSON output or generated package manifests.
 ```
 
-_See code: [src/commands/jsc/maintain/flow-export/obsolete.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/maintain/flow-export/obsolete.ts)_
+_See code: [src/commands/jsc/maintain/flow-export/obsolete.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/maintain/flow-export/obsolete.ts)_
 
 ## `sf jsc maintain flow-export unused`
 
@@ -499,7 +499,7 @@ FLAG DESCRIPTIONS
     number of versions. Only modifies the formatted output table, not the JSON output or generated package manifests.
 ```
 
-_See code: [src/commands/jsc/maintain/flow-export/unused.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/maintain/flow-export/unused.ts)_
+_See code: [src/commands/jsc/maintain/flow-export/unused.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/maintain/flow-export/unused.ts)_
 
 ## `sf jsc maintain garbage collect`
 
@@ -568,20 +568,22 @@ FLAG DESCRIPTIONS
 
     Narrow down package members to specific packages. Use the name or namespace of an installed package, or its
     subscriber package id (033): these work without a DevHub and outside of a project. You can also use the package id
-    (0Ho, requires a DevHub) or a package alias from your sfdx-project.json (requires a project and a DevHub). Names and
-    namespaces are case-insensitive. You can specify this flag multiple times. If none of the packages can be resolved,
-    the command fails.
+    (0Ho, requires a DevHub) or a package alias from your sfdx-project.json (requires a project; resolved on the DevHub,
+    or as package name if that fails). Names and namespaces are case-insensitive. You can specify this flag multiple
+    times. If none of the packages can be resolved, the command fails.
 
   -v, --devhub-org=<value>
 
     Used to resolve package ids (0Ho) and aliases when garbage is filtered by package (--package).
 
     Package filters with package ids (0Ho) or aliases need the DevHub to resolve the package id to the subscriber
-    package id (033), which package members reference. If your target org is a devhub, it will automatically be used.
-    Package names, namespaces and subscriber package ids (033) don't need a DevHub.
+    package id (033), which package members reference. If your target org is a devhub, it will automatically be used,
+    otherwise your default target-dev-hub. If the DevHub can't resolve a package id, the command warns and continues;
+    aliases are then resolved as package names on the target org. Package names, namespaces and subscriber package ids
+    (033) don't need a DevHub.
 ```
 
-_See code: [src/commands/jsc/maintain/garbage/collect.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/maintain/garbage/collect.ts)_
+_See code: [src/commands/jsc/maintain/garbage/collect.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/maintain/garbage/collect.ts)_
 
 ## `sf jsc maintain garbage dispose`
 
@@ -645,17 +647,19 @@ FLAG DESCRIPTIONS
 
     Narrow down package members to specific packages. Use the name or namespace of an installed package, or its
     subscriber package id (033): these work without a DevHub and outside of a project. You can also use the package id
-    (0Ho, requires a DevHub) or a package alias from your sfdx-project.json (requires a project and a DevHub). Names and
-    namespaces are case-insensitive. You can specify this flag multiple times. If none of the packages can be resolved,
-    the command fails.
+    (0Ho, requires a DevHub) or a package alias from your sfdx-project.json (requires a project; resolved on the DevHub,
+    or as package name if that fails). Names and namespaces are case-insensitive. You can specify this flag multiple
+    times. If none of the packages can be resolved, the command fails.
 
   -v, --devhub-org=<value>
 
     Used to resolve package ids (0Ho) and aliases when garbage is filtered by package (--package).
 
     Package filters with package ids (0Ho) or aliases need the DevHub to resolve the package id to the subscriber
-    package id (033), which package members reference. If your target org is a devhub, it will automatically be used.
-    Package names, namespaces and subscriber package ids (033) don't need a DevHub.
+    package id (033), which package members reference. If your target org is a devhub, it will automatically be used,
+    otherwise your default target-dev-hub. If the DevHub can't resolve a package id, the command warns and continues;
+    aliases are then resolved as package names on the target org. Package names, namespaces and subscriber package ids
+    (033) don't need a DevHub.
 
   --no-prompt  Don't prompt before deleting components.
 
@@ -663,7 +667,7 @@ FLAG DESCRIPTIONS
     pipelines.
 ```
 
-_See code: [src/commands/jsc/maintain/garbage/dispose.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/maintain/garbage/dispose.ts)_
+_See code: [src/commands/jsc/maintain/garbage/dispose.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/maintain/garbage/dispose.ts)_
 
 ## `sf jsc manifest rollout`
 
@@ -697,7 +701,7 @@ EXAMPLES
   $ sf jsc manifest rollout
 ```
 
-_See code: [src/commands/jsc/manifest/rollout.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/manifest/rollout.ts)_
+_See code: [src/commands/jsc/manifest/rollout.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/manifest/rollout.ts)_
 
 ## `sf jsc manifest validate`
 
@@ -729,7 +733,7 @@ EXAMPLES
   $ sf jsc manifest validate
 ```
 
-_See code: [src/commands/jsc/manifest/validate.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.0/src/commands/jsc/manifest/validate.ts)_
+_See code: [src/commands/jsc/manifest/validate.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.1/src/commands/jsc/manifest/validate.ts)_
 
 <!-- commandsstop -->
 
