@@ -58,14 +58,6 @@ export default class GarbageCollector extends EventEmitter {
   //      PRIVATE ZONE
 
   private parseInputs(filter?: GarbageFilter): void {
-    if (filter?.packages?.some((pkg) => pkg.startsWith(PACKAGE_2_PREFIX)) && !this.devhubConnection) {
-      throw new SfError(
-        messages.getMessage('packages-filter-no-devhub'),
-        'DevhubRequiredForPackages',
-        [messages.getMessage('provide-valid-devhub-with-filter')],
-        2
-      );
-    }
     if (filter?.packages && filter.packages.length > 0) {
       this.emit('resolveMemberStatus', {
         status: ProcessingStatus.InProgress,
@@ -82,10 +74,7 @@ export default class GarbageCollector extends EventEmitter {
 
   private async fetchPackageMembers2(filter?: GarbageFilter): Promise<Package2Member[]> {
     const filteredEntityDefs = await this.toolingApiCache.resolveEntityDefinitionNames(filter?.includeOnly);
-    const memberFilter = new PackageMemberFilter(
-      await this.resolveSubscriberPackageIds(filter?.packages),
-      filteredEntityDefs
-    );
+    const memberFilter = new PackageMemberFilter(await this.resolveSubscriberPackageIds(filter), filteredEntityDefs);
     const packageMembers = await this.toolingObjectsRunner.fetchRecords<Package2Member>(
       buildPackageMemberQueryString(filteredEntityDefs, filter)
     );
@@ -103,22 +92,29 @@ export default class GarbageCollector extends EventEmitter {
   /**
    * Resolves the packages filter to subscriber package ids (033), which package members
    * reference. Accepts subscriber package ids (033, used as is), package ids (0Ho, resolved
-   * on the devhub), and package names or namespaces (resolved on the target org, case-insensitive).
-   * Throws, if a filter is set, but none of its packages resolve: an unresolved filter must
-   * never widen to all packages.
+   * on the devhub), package aliases (resolved on the devhub, falls back to name) and package
+   * names or namespaces (resolved on the target org, case-insensitive). Throws, if a filter is set,
+   * but none of its packages resolve: an unresolved filter must never widen to all packages.
    *
-   * @param packages
+   * @param filter
    * @returns Subscriber package ids. Empty, if no filter is set.
    */
-  private async resolveSubscriberPackageIds(packages?: string[]): Promise<string[]> {
+  private async resolveSubscriberPackageIds(filter?: GarbageFilter): Promise<string[]> {
+    const packages = filter?.packages;
     if (!packages || packages.length === 0) {
       return [];
     }
+    const aliases = filter.packageAliases ?? {};
     const subscriberPackageIds = new Set(packages.filter((pkg) => pkg.startsWith(SUBSCRIBER_PACKAGE_PREFIX)));
-    const package2s = await this.resolvePackageIds(packages.filter((pkg) => pkg.startsWith(PACKAGE_2_PREFIX)));
-    package2s.forEach((p2) => subscriberPackageIds.add(p2.SubscriberPackageId));
+    const packageIds = packages.filter((pkg) => pkg.startsWith(PACKAGE_2_PREFIX));
+    packageIds.push(...packages.filter((pkg) => pkg in aliases).map((alias) => aliases[alias]));
+    const resolvedPackageIds = await this.resolvePackageIds(packageIds);
+    resolvedPackageIds.forEach((subscriberPackageId) => subscriberPackageIds.add(subscriberPackageId));
     const names = packages.filter(
-      (pkg) => !pkg.startsWith(SUBSCRIBER_PACKAGE_PREFIX) && !pkg.startsWith(PACKAGE_2_PREFIX)
+      (pkg) =>
+        !pkg.startsWith(SUBSCRIBER_PACKAGE_PREFIX) &&
+        !pkg.startsWith(PACKAGE_2_PREFIX) &&
+        !resolvedPackageIds.has(aliases[pkg])
     );
     if (names.length > 0) {
       const installed = await this.toolingObjectsRunner.fetchRecords<
@@ -147,30 +143,50 @@ export default class GarbageCollector extends EventEmitter {
   }
 
   /**
-   * Input is list of 0Ho "Package2Ids", output is a resolved list of Package2 records.
+   * Resolves package ids (0Ho) to subscriber package ids (033) on the devhub. Never throws:
+   * without a devhub, or if the devhub cannot query packages, the ids stay unresolved.
    *
    * @param packageIds
-   * @returns
+   * @returns Map of resolved package ids (0Ho) to subscriber package ids (033)
    */
-  private async resolvePackageIds(packageIds?: string[]): Promise<Package2[]> {
-    if (!packageIds || packageIds.length === 0) {
-      return [];
+  private async resolvePackageIds(packageIds: string[]): Promise<Map<string, string>> {
+    const resolved = new Map<string, string>();
+    if (packageIds.length === 0) {
+      return resolved;
     }
-    const package2s = await this.devhubQueryRunner!.fetchRecords<Package2>(
-      `${PACKAGE_2} WHERE ${QueryBuilder.buildParamListFilter('Id', packageIds)}`
-    );
-    const resolvedIds: string[] = [];
+    if (!this.devhubQueryRunner) {
+      this.emitResolveStatus(messages.getMessage('warnings.no-devhub-for-package-ids', [packageIds.join(', ')]));
+      return resolved;
+    }
+    let package2s: Package2[];
+    try {
+      package2s = await this.devhubQueryRunner.fetchRecords<Package2>(
+        `${PACKAGE_2} WHERE ${QueryBuilder.buildParamListFilter('Id', packageIds)}`
+      );
+    } catch (err) {
+      // a sandbox, an org that is not a devhub or a user without packaging permissions
+      // cannot query Package2 ("sObject type 'Package2' is not supported")
+      this.emitResolveStatus(
+        messages.getMessage('warnings.devhub-cannot-query-packages', [
+          this.devhubConnection!.getUsername(),
+          packageIds.join(', '),
+          err instanceof Error ? err.message : String(err),
+        ])
+      );
+      return resolved;
+    }
     package2s.forEach((p2) => {
       this.emitResolveStatus(messages.getMessage('infos.resolved-package-id', [p2.Id, p2.SubscriberPackageId]));
-      resolvedIds.push(p2.Id);
+      resolved.set(p2.Id, p2.SubscriberPackageId);
     });
-    const unresolvedPackageIds = packageIds.filter((id) => !resolvedIds.includes(id));
-    unresolvedPackageIds.forEach((id) => {
-      this.emitResolveStatus(
-        messages.getMessage('warnings.failed-to-resolved-package-id', [id, this.devhubConnection?.getUsername()])
-      );
-    });
-    return package2s;
+    packageIds
+      .filter((id) => !resolved.has(id))
+      .forEach((id) => {
+        this.emitResolveStatus(
+          messages.getMessage('warnings.failed-to-resolved-package-id', [id, this.devhubConnection!.getUsername()])
+        );
+      });
+    return resolved;
   }
 
   private async resolveSubscriberPackage(members: Package2Member[]): Promise<void> {

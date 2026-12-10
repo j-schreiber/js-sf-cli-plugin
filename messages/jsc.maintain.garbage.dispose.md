@@ -20,7 +20,7 @@ Used to resolve package ids (0Ho) and aliases when garbage is filtered by packag
 
 # flags.devhub-org.description
 
-Package filters with package ids (0Ho) or aliases need the DevHub to resolve the package id to the subscriber package id (033), which package members reference. If your target org is a devhub, it will automatically be used. Package names, namespaces and subscriber package ids (033) don't need a DevHub.
+Package filters with package ids (0Ho) or aliases need the DevHub to resolve the package id to the subscriber package id (033), which package members reference. If your target org is a devhub, it will automatically be used, otherwise your default target-dev-hub. If the DevHub can't resolve a package id, the command warns and continues; aliases are then resolved as package names on the target org. Package names, namespaces and subscriber package ids (033) don't need a DevHub.
 
 # flags.metadata-type.summary
 
@@ -36,7 +36,7 @@ Only delete metadata from specific packages.
 
 # flags.package.description
 
-Narrow down package members to specific packages. Use the name or namespace of an installed package, or its subscriber package id (033): these work without a DevHub and outside of a project. You can also use the package id (0Ho, requires a DevHub) or a package alias from your sfdx-project.json (requires a project and a DevHub). Names and namespaces are case-insensitive. You can specify this flag multiple times. If none of the packages can be resolved, the command fails.
+Narrow down package members to specific packages. Use the name or namespace of an installed package, or its subscriber package id (033): these work without a DevHub and outside of a project. You can also use the package id (0Ho, requires a DevHub) or a package alias from your sfdx-project.json (requires a project; resolved on the DevHub, or as package name if that fails). Names and namespaces are case-insensitive. You can specify this flag multiple times. If none of the packages can be resolved, the command fails.
 
 # flags.no-prompt.summary
 

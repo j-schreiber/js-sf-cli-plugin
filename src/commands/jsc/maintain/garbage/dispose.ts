@@ -5,7 +5,7 @@ import {
   GarbageCollectionUx,
   GarbageCollector,
   resolveDevhub,
-  resolvePackageIds,
+  resolvePackageFilter,
 } from '../../../../garbage-collection/index.js';
 import { GarbageDisposalUx, GarbageDisposer } from '../../../../garbage-disposal/index.js';
 import type { GarbageDisposeResult } from '../../../../garbage-disposal/types.js';
@@ -60,7 +60,7 @@ export default class JscMaintainGarbageDispose extends SfCommand<GarbageDisposeR
     });
     const garbage = await collector.export({
       includeOnly: flags['metadata-type'],
-      packages: await resolvePackageIds((msg) => this.info(msg), flags.package),
+      ...(await resolvePackageFilter((msg) => this.info(msg), flags.package)),
     });
     process.exitCode = 0;
     if (garbage.totalDeprecatedComponentCount === 0) {

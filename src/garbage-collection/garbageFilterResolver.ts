@@ -1,4 +1,5 @@
 import { Connection, Messages, Org, SfError, SfProject } from '@salesforce/core';
+import { GarbageFilter } from './packageGarbageTypes.js';
 
 Messages.importMessagesDirectoryFromMetaUrl(import.meta.url);
 const genericMessages = Messages.loadMessages('@j-schreiber/sf-plugin', 'garbagecollection');
@@ -8,26 +9,29 @@ type InfoLogger = (message: string) => void;
 const PACKAGE_ID_PREFIXES = ['0Ho', '033'];
 
 /**
- * Resolves aliases from sfdx-project.json to package ids (0Ho). Package ids (0Ho),
- * subscriber package ids (033) and all values that are not an alias (e.g. package
- * names) are returned unchanged and resolved by the garbage collector.
+ * Resolves aliases from sfdx-project.json to package ids (0Ho). All packages are returned
+ * unchanged; aliases that map to a package id are added to `packageAliases`, so the garbage
+ * collector can resolve them on the devhub and fall back to the alias as package name.
  */
-export async function resolvePackageIds(info: InfoLogger, packages?: string[]): Promise<string[] | undefined> {
-  if (packages === undefined) {
-    return undefined;
-  }
+export async function resolvePackageFilter(
+  info: InfoLogger,
+  packages?: string[]
+): Promise<Pick<GarbageFilter, 'packages' | 'packageAliases'>> {
   const isId = (pkg: string): boolean => PACKAGE_ID_PREFIXES.some((prefix) => pkg.startsWith(prefix));
-  if (packages.every(isId)) {
-    return packages;
+  if (packages === undefined || packages.every(isId)) {
+    return { packages };
   }
   const project = await resolveProject(info);
-  return packages.map((pkg) => {
-    if (isId(pkg)) {
-      return pkg;
-    }
-    const aliasedId = project?.getPackageIdFromAlias(pkg);
-    return aliasedId?.startsWith('0Ho') ? aliasedId : pkg;
-  });
+  const packageAliases: Record<string, string> = {};
+  packages
+    .filter((pkg) => !isId(pkg))
+    .forEach((pkg) => {
+      const aliasedId = project?.getPackageIdFromAlias(pkg);
+      if (aliasedId?.startsWith('0Ho')) {
+        packageAliases[pkg] = aliasedId;
+      }
+    });
+  return Object.keys(packageAliases).length > 0 ? { packages, packageAliases } : { packages };
 }
 
 /**
