@@ -4,4 +4,4 @@
  */
 export { default as GarbageCollector } from './garbageCollector.js';
 export { default as GarbageCollectionUx } from './garbageCollectionUx.js';
-export { resolveDevhub, resolvePackageIds } from './garbageFilterResolver.js';
+export { resolveDevhub, resolvePackageFilter } from './garbageFilterResolver.js';

@@ -260,7 +260,7 @@ describe('jsc maintain garbage collect', () => {
 
   it('with direct package id filter > target org is devhub > passes target org to collector', async () => {
     // Act & Assert
-    // the devhub is accepted (no DevhubRequiredForPackages), but the mocked devhub owns
+    // the devhub is accepted, but the mocked devhub owns
     // no package: an unresolved package filter fails instead of collecting all garbage
     try {
       await JscMaintainGarbageCollect.run(['--target-org', testDevhubOrg.username, '--package', '0Ho6f000000TN1eCAG']);
@@ -281,20 +281,20 @@ describe('jsc maintain garbage collect', () => {
     expect(exportMock.args.flat()).to.deep.equal([{ includeOnly: undefined, packages: ['My Test Package'] }]);
   });
 
-  it('with package filter > target org is no devhub > throws error', async () => {
+  it('with package id filter > no devhub > fails because no package resolves', async () => {
     // Act
     try {
       await JscMaintainGarbageCollect.run(['--target-org', testTargetOrg.username, '--package', '0Ho6f000000TN1eCAG']);
       expect.fail('Should throw exception');
     } catch (error) {
       expect(error).to.be.instanceOf(SfError);
-      expect((error as SfError).name).to.equal('DevhubRequiredForPackages');
+      expect((error as SfError).name).to.equal('NoPackageResolved');
     }
   });
 
   it('with package filter > target org is no devhub and supplies devhub > passes devhub to garbage collector', async () => {
     // Act & Assert
-    // the devhub is accepted (no DevhubRequiredForPackages), but the mocked devhub owns
+    // the devhub is accepted, but the mocked devhub owns
     // no package: an unresolved package filter fails instead of collecting all garbage
     try {
       await JscMaintainGarbageCollect.run([

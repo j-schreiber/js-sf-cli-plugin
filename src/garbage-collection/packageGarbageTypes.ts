@@ -69,4 +69,9 @@ export type GarbageFilter = {
    * or names / namespaces of packages installed on the target org.
    */
   packages?: string[];
+  /**
+   * Package aliases from sfdx-project.json (must be in `packages`), mapped to their package id (0Ho).
+   * Resolved on the devhub. If that fails, the alias is resolved as package name on the target org.
+   */
+  packageAliases?: Record<string, string>;
 };

@@ -185,27 +185,78 @@ describe('garbage collector', () => {
       });
     });
 
-    it('throws a descriptive error if the devhub cannot query Package2', async () => {
+    it('warns and resolves alias as package name if the devhub cannot query Package2', async () => {
       // Arrange
+      // sandboxes, non-devhubs or users without packaging permissions fail with
+      // "sObject type 'Package2' is not supported"
+      $$.apiMocks.PACKAGED_FLOWS = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.OBSOLETE_FLOW_VERSIONS = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.PACKAGE_2_MEMBERS = parseMockResult<Package2Member>('package-members/mixed-with-package-infos.json');
       const devhubCon = await $$.devHub.getConnection();
       $$.coreTestContext.SANDBOX.stub(devhubCon.tooling, 'query').rejects(
         new Error("sObject type 'Package2' is not supported.")
       );
+      const resolveListener = $$.coreTestContext.SANDBOX.stub();
       const collector = new GarbageCollector(await $$.targetOrg.getConnection(), devhubCon);
+      collector.addListener('resolveMemberStatus', resolveListener);
 
-      // Act & Assert
-      try {
-        await collector.export({ packages: ['0Ho000000000001AAA'] });
-        expect.fail('Expected DevhubCannotQueryPackagesError');
-      } catch (err) {
-        expect((err as SfError).name).to.equal('DevhubCannotQueryPackagesError');
-        expect((err as SfError).message).to.equal(
-          messages.getMessage('DevhubCannotQueryPackages', [$$.devHub.username])
-        );
-        expect((err as SfError).actions).to.have.length(3);
-        expect((err as SfError).exitCode).to.equal(2);
-        expect((err as SfError).cause).to.have.property('message', "sObject type 'Package2' is not supported.");
-      }
+      // Act
+      const result = await collector.export({
+        packages: ['My Test Package'],
+        packageAliases: { 'My Test Package': '0Ho000000000001AAA' },
+      });
+
+      // Assert
+      expect(result.totalDeprecatedComponentCount).to.equal(2);
+      expect(resolveListener.args.flat()).to.deep.include({
+        message: messages.getMessage('warnings.devhub-cannot-query-packages', [
+          $$.devHub.username,
+          '0Ho000000000001AAA',
+          "sObject type 'Package2' is not supported.",
+        ]),
+        status: 1,
+      });
+    });
+
+    it('resolves alias as package name if the devhub does not own the package', async () => {
+      // Arrange
+      $$.apiMocks.PACKAGE_2 = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.PACKAGED_FLOWS = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.OBSOLETE_FLOW_VERSIONS = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.PACKAGE_2_MEMBERS = parseMockResult<Package2Member>('package-members/mixed-with-package-infos.json');
+      const collector = new GarbageCollector(await $$.targetOrg.getConnection(), await $$.devHub.getConnection());
+
+      // Act
+      const result = await collector.export({
+        packages: ['My Test Package'],
+        packageAliases: { 'My Test Package': '0Ho000000000001AAA' },
+      });
+
+      // Assert
+      expect(result.totalDeprecatedComponentCount).to.equal(2);
+    });
+
+    it('prefers the package id of an alias over its name, if the devhub resolves it', async () => {
+      // Arrange
+      // alias name matches "My Test Package" (0330X0000000000AAA), but its package id resolves elsewhere
+      $$.apiMocks.PACKAGE_2 = {
+        records: [{ Id: '0Ho000000000000AAA', SubscriberPackageId: '0330X0000000001AAA' }],
+        totalSize: 1,
+        done: true,
+      };
+      $$.apiMocks.PACKAGED_FLOWS = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.OBSOLETE_FLOW_VERSIONS = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.PACKAGE_2_MEMBERS = parseMockResult<Package2Member>('package-members/mixed-with-package-infos.json');
+      const collector = new GarbageCollector(await $$.targetOrg.getConnection(), await $$.devHub.getConnection());
+
+      // Act
+      const result = await collector.export({
+        packages: ['My Test Package'],
+        packageAliases: { 'My Test Package': '0Ho000000000000AAA' },
+      });
+
+      // Assert
+      expect(result.totalDeprecatedComponentCount).to.equal(0);
     });
 
     it('filters package members by package name without a devhub', async () => {
@@ -241,16 +292,36 @@ describe('garbage collector', () => {
       expect(bySubscriberId.totalDeprecatedComponentCount).to.equal(2);
     });
 
-    it('requires a devhub only for package ids (0Ho)', async () => {
+    it('warns and ignores package ids (0Ho) without a devhub', async () => {
+      // Arrange
+      $$.apiMocks.PACKAGED_FLOWS = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.OBSOLETE_FLOW_VERSIONS = { records: [], totalSize: 0, done: true };
+      $$.apiMocks.PACKAGE_2_MEMBERS = parseMockResult<Package2Member>('package-members/mixed-with-package-infos.json');
+      const resolveListener = $$.coreTestContext.SANDBOX.stub();
+      const collector = new GarbageCollector(await $$.targetOrg.getConnection());
+      collector.addListener('resolveMemberStatus', resolveListener);
+
+      // Act
+      const result = await collector.export({ packages: ['My Test Package', '0Ho000000000001AAA'] });
+
+      // Assert
+      expect(result.totalDeprecatedComponentCount).to.equal(2);
+      expect(resolveListener.args.flat()).to.deep.include({
+        message: messages.getMessage('warnings.no-devhub-for-package-ids', ['0Ho000000000001AAA']),
+        status: 1,
+      });
+    });
+
+    it('throws if only package ids (0Ho) are filtered without a devhub', async () => {
       // Arrange
       const collector = new GarbageCollector(await $$.targetOrg.getConnection());
 
       // Act & Assert
       try {
-        await collector.export({ packages: ['My Test Package', '0Ho000000000001AAA'] });
-        expect.fail('Expected DevhubRequiredForPackages error');
+        await collector.export({ packages: ['0Ho000000000001AAA'] });
+        expect.fail('Expected NoPackageResolved error');
       } catch (err) {
-        expect((err as SfError).name).to.equal('DevhubRequiredForPackages');
+        expect((err as SfError).name).to.equal('NoPackageResolved');
       }
     });
   });

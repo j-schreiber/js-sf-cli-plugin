@@ -40,25 +40,15 @@ Resolved %s (Package2) to %s (SubscriberPackage)
 
 # warnings.failed-to-resolved-package-id
 
-Could not resolve %s (Package2) to its corresponding SubscriberPackageId (033). The Id does not exist on DevHub (%s). Id will be ignored for filtering package members. Did you use the correct DevHub?
+Could not resolve %s (Package2) to its corresponding SubscriberPackageId (033). The Id does not exist on DevHub (%s). Did you use the correct DevHub? Package aliases are resolved as package names on the target org instead, other ids are ignored for filtering package members.
 
-# packages-filter-no-devhub
+# warnings.no-devhub-for-package-ids
 
-Packages filter contains package ids (0Ho), but no Devhub was provided.
+No DevHub found, package ids (0Ho) are not resolved: %s. Provide a DevHub with --devhub-org (-v) or set a default target-dev-hub. Package aliases are resolved as package names on the target org instead.
 
-# DevhubCannotQueryPackages
+# warnings.devhub-cannot-query-packages
 
-Failed to resolve package ids (0Ho) on DevHub %s: Package2 cannot be queried.
-
-# DevhubCannotQueryPackages.actions
-
-- Make sure the DevHub is set correctly. It is taken from --devhub-org (-v), your default target-dev-hub, or your target org, if it is a DevHub.
-- The DevHub must own the package and your user needs the "Create and Update Second-Generation Packages" permission.
-- Filter by package name, namespace or subscriber package id (033) instead. They don't need a DevHub.
-
-# provide-valid-devhub-with-filter
-
-Provide a valid DevHub with --devhub-org (-v) to resolve package ids (0Ho). Alternatively, filter by package name, namespace or subscriber package id (033), which don't need a DevHub.
+DevHub %s cannot query Package2, package ids (0Ho) are not resolved: %s. The DevHub is taken from --devhub-org (-v), your default target-dev-hub, or your target org, if it is a DevHub. It must own the package and your user needs the "Create and Update Second-Generation Packages" permission. Package aliases are resolved as package names on the target org instead. Error: %s
 
 # infos.resolved-package-name
 

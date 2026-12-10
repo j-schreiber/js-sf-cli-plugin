@@ -18,6 +18,8 @@ const outputDir = path.join('tmp', 'garbage');
 describe('jsc maintain garbage NUTs*', () => {
   let session: TestSession;
   let sessionOutputPath: string;
+  // garbage after installing the test package, shared by the tests that run after
+  let installedGarbage: PackageGarbageResult;
 
   before(async () => {
     session = await TestSession.create({
@@ -107,6 +109,7 @@ describe('jsc maintain garbage NUTs*', () => {
 
       // Assert
       assert.isDefined(result);
+      installedGarbage = result;
       const deprecatedMembers = result.deprecatedMembers;
       // Update the JSON file from EXPECTED_E2E_GARBAGE for new assert
       // most important part of this test is running the individual handlers against
@@ -174,6 +177,27 @@ describe('jsc maintain garbage NUTs*', () => {
       // Assert
       assert.isDefined(result);
       expect(result.totalDeprecatedComponentCount).to.equal(unfiltered.totalDeprecatedComponentCount);
+    });
+
+    it('filters garbage with package id (0Ho) without devhub', () => {
+      // Arrange
+      // the session's devhub is the global default, which --devhub-org falls back to
+      const packageName = Object.values(installedGarbage.deprecatedMembers)[0].components[0].packageName!;
+      execCmd('config unset target-dev-hub --global', { ensureExitCode: 0, cli: 'sf' });
+
+      try {
+        // Act
+        // the package id cannot be resolved without devhub and is ignored, the name is resolved
+        const result = execCmd<PackageGarbageResult>(
+          `jsc:maintain:garbage:collect --target-org ${scratchOrgAlias} --package 0Ho000000000000CAA --package "${packageName}" --json`,
+          { ensureExitCode: 0 }
+        ).jsonOutput?.result;
+
+        // Assert
+        expect(result?.totalDeprecatedComponentCount).to.equal(installedGarbage.totalDeprecatedComponentCount);
+      } finally {
+        execCmd(`config set target-dev-hub=${session.hubOrg.username} --global`, { ensureExitCode: 0, cli: 'sf' });
+      }
     });
 
     it('fails with package filter that cannot be resolved', () => {
