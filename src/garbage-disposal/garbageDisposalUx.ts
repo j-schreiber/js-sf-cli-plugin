@@ -16,6 +16,7 @@ export default class GarbageDisposalUx {
       this.cmd.table({
         data: failures,
         title,
+        overflow: 'wrap',
         columns: [
           { key: 'metadataType', name: 'Metadata Type' },
           { key: 'fullName', name: 'Full Name' },
