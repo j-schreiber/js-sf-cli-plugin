@@ -27,6 +27,7 @@ Check out the [GitHub Wiki](https://github.com/j-schreiber/js-sf-cli-plugin/wiki
 - [`sf jsc apex schedule start`](#sf-jsc-apex-schedule-start)
 - [`sf jsc apex schedule stop`](#sf-jsc-apex-schedule-stop)
 - [`sf jsc data export`](#sf-jsc-data-export)
+- [`sf jsc data migrate`](#sf-jsc-data-migrate)
 - [`sf jsc maintain field-usage analyse`](#sf-jsc-maintain-field-usage-analyse)
 - [`sf jsc maintain flow-export obsolete`](#sf-jsc-maintain-flow-export-obsolete)
 - [`sf jsc maintain flow-export unused`](#sf-jsc-maintain-flow-export-unused)
@@ -74,7 +75,7 @@ EXAMPLES
     $ sf jsc apex schedule export -j "Auto" -d tmp/dev
 ```
 
-_See code: [src/commands/jsc/apex/schedule/export.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/apex/schedule/export.ts)_
+_See code: [src/commands/jsc/apex/schedule/export.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/apex/schedule/export.ts)_
 
 ## `sf jsc apex schedule manage`
 
@@ -121,7 +122,7 @@ FLAG DESCRIPTIONS
     the command may still fail, when run without this flag.
 ```
 
-_See code: [src/commands/jsc/apex/schedule/manage.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/apex/schedule/manage.ts)_
+_See code: [src/commands/jsc/apex/schedule/manage.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/apex/schedule/manage.ts)_
 
 ## `sf jsc apex schedule start`
 
@@ -185,7 +186,7 @@ FLAG DESCRIPTIONS
     messages. If this doesn't help, use the --trace flag to output full debug logs from the execution.
 ```
 
-_See code: [src/commands/jsc/apex/schedule/start.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/apex/schedule/start.ts)_
+_See code: [src/commands/jsc/apex/schedule/start.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/apex/schedule/start.ts)_
 
 ## `sf jsc apex schedule stop`
 
@@ -250,7 +251,7 @@ FLAG DESCRIPTIONS
     messages. If this doesn't help, use the --trace flag to output full debug logs from the execution.
 ```
 
-_See code: [src/commands/jsc/apex/schedule/stop.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/apex/schedule/stop.ts)_
+_See code: [src/commands/jsc/apex/schedule/stop.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/apex/schedule/stop.ts)_
 
 ## `sf jsc data export`
 
@@ -284,7 +285,71 @@ EXAMPLES
   $ sf jsc data export
 ```
 
-_See code: [src/commands/jsc/data/export.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/data/export.ts)_
+_See code: [src/commands/jsc/data/export.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/data/export.ts)_
+
+## `sf jsc data migrate`
+
+Deploy, run and clean up a batch apex job that migrates data.
+
+```
+USAGE
+  $ sf jsc data migrate -o <value> -c <value> [--json] [--flags-dir <value>] [--scope <value>] [-w <value>]
+    [--clean-batch-files -s <value>] [--no-prompt] [--api-version <value>]
+
+FLAGS
+  -c, --batch-class=<value>   (required) Developer name of the batch apex class to execute.
+  -o, --target-org=<value>    (required) Org to run the data migration on.
+  -s, --batch-source=<value>  Source directory with the batch job, deployed before the job runs.
+  -w, --wait=<value>          [default: 60] Number of minutes to wait for the batch job to finish.
+      --api-version=<value>   Override the api version used for api requests made by this command
+      --clean-batch-files     Delete all components of the batch source from the org after the batch completed
+                              successfully.
+      --no-prompt             Don't ask for confirmation.
+      --scope=<value>         [default: 200] Number of records per batch (1-2000).
+
+GLOBAL FLAGS
+  --flags-dir=<value>  Import flag values from a directory.
+  --json               Format output as json.
+
+DESCRIPTION
+  Deploy, run and clean up a batch apex job that migrates data.
+
+  Runs a data migration with batch apex in three steps. First, the batch source directory is deployed to the target org
+  (optional). The deploy runs all local tests, you have to supply all classes and their test coverage. Second, the batch
+  job is started with Database.executeBatch and the command waits until the job is finished, showing its progress.
+  Third, all components of the batch source directory are deleted from the org (optional, only after the batch completed
+  without errors). The command asks for confirmation before anything is deployed or executed. If the job does not finish
+  in time, the command fails and the job keeps running in the org.
+
+EXAMPLES
+  Run a batch job that is already deployed
+
+    $ sf jsc data migrate -o Production -c MigrateAccountsBatch
+
+  Deploy the batch job, run it with 50 records per batch and delete it afterwards (CI)
+
+    $ sf jsc data migrate -o Production -s migrations/accounts -c MigrateAccountsBatch --scope 50 \
+      --clean-batch-files --no-prompt
+
+FLAG DESCRIPTIONS
+  -c, --batch-class=<value>  Developer name of the batch apex class to execute.
+
+    The class must implement Database.Batchable and have a public constructor without arguments. Use ns.ClassName for
+    classes from a namespaced package.
+
+  -s, --batch-source=<value>  Source directory with the batch job, deployed before the job runs.
+
+    Can contain any source (classes, objects, custom metadata, etc). You have to supply all dependencies and test
+    coverage. The deploy runs all local tests of the org (RunLocalTests).
+
+  --clean-batch-files  Delete all components of the batch source from the org after the batch completed successfully.
+
+    All components in the batch source directory are deleted with a destructive deploy, including components that
+    already existed in the org before the migration. Cleanup only runs if the batch job completed without a single
+    failed batch.
+```
+
+_See code: [src/commands/jsc/data/migrate.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/data/migrate.ts)_
 
 ## `sf jsc maintain field-usage analyse`
 
@@ -386,7 +451,7 @@ FLAG DESCRIPTIONS
     some fields are ignored during analysis. For more information on those fields, use this flag.
 ```
 
-_See code: [src/commands/jsc/maintain/field-usage/analyse.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/maintain/field-usage/analyse.ts)_
+_See code: [src/commands/jsc/maintain/field-usage/analyse.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/maintain/field-usage/analyse.ts)_
 
 ## `sf jsc maintain flow-export obsolete`
 
@@ -443,7 +508,7 @@ FLAG DESCRIPTIONS
     number of versions. Only modifies the formatted output table, not the JSON output or generated package manifests.
 ```
 
-_See code: [src/commands/jsc/maintain/flow-export/obsolete.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/maintain/flow-export/obsolete.ts)_
+_See code: [src/commands/jsc/maintain/flow-export/obsolete.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/maintain/flow-export/obsolete.ts)_
 
 ## `sf jsc maintain flow-export unused`
 
@@ -499,7 +564,7 @@ FLAG DESCRIPTIONS
     number of versions. Only modifies the formatted output table, not the JSON output or generated package manifests.
 ```
 
-_See code: [src/commands/jsc/maintain/flow-export/unused.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/maintain/flow-export/unused.ts)_
+_See code: [src/commands/jsc/maintain/flow-export/unused.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/maintain/flow-export/unused.ts)_
 
 ## `sf jsc maintain garbage collect`
 
@@ -583,7 +648,7 @@ FLAG DESCRIPTIONS
     (033) don't need a DevHub.
 ```
 
-_See code: [src/commands/jsc/maintain/garbage/collect.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/maintain/garbage/collect.ts)_
+_See code: [src/commands/jsc/maintain/garbage/collect.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/maintain/garbage/collect.ts)_
 
 ## `sf jsc maintain garbage dispose`
 
@@ -667,7 +732,7 @@ FLAG DESCRIPTIONS
     pipelines.
 ```
 
-_See code: [src/commands/jsc/maintain/garbage/dispose.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/maintain/garbage/dispose.ts)_
+_See code: [src/commands/jsc/maintain/garbage/dispose.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/maintain/garbage/dispose.ts)_
 
 ## `sf jsc manifest rollout`
 
@@ -701,7 +766,7 @@ EXAMPLES
   $ sf jsc manifest rollout
 ```
 
-_See code: [src/commands/jsc/manifest/rollout.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/manifest/rollout.ts)_
+_See code: [src/commands/jsc/manifest/rollout.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/manifest/rollout.ts)_
 
 ## `sf jsc manifest validate`
 
@@ -733,7 +798,7 @@ EXAMPLES
   $ sf jsc manifest validate
 ```
 
-_See code: [src/commands/jsc/manifest/validate.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.20.2/src/commands/jsc/manifest/validate.ts)_
+_See code: [src/commands/jsc/manifest/validate.ts](https://github.com/j-schreiber/js-sf-cli-plugin/blob/v0.21.0/src/commands/jsc/manifest/validate.ts)_
 
 <!-- commandsstop -->
 
