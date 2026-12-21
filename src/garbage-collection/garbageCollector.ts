@@ -1,10 +1,10 @@
 import EventEmitter from 'node:events';
-import { Connection, Messages, SfError } from '@salesforce/core';
+import { Connection, Logger, Messages, SfError } from '@salesforce/core';
 import QueryRunner from '../common/utils/queryRunner.js';
 import { EntityDefinition, InstalledSubscriberPackage, Package2, Package2Member } from '../types/sfToolingApiTypes.js';
-import { CommandStatusEvent, ProcessingStatus } from '../common/comms/processingEvents.js';
+import { CommandStatusEvent } from '../common/comms/processingEvents.js';
 import QueryBuilder from '../common/utils/queryBuilder.js';
-import { GarbageFilter, PackageGarbageResult } from './packageGarbageTypes.js';
+import { GarbageCollectorEvents, GarbageFilter, PackageGarbageResult } from './packageGarbageTypes.js';
 import {
   PACKAGE_2,
   PACKAGE_MEMBER_BASE,
@@ -21,7 +21,7 @@ const SUBSCRIBER_PACKAGE_PREFIX = '033';
 Messages.importMessagesDirectoryFromMetaUrl(import.meta.url);
 const messages = Messages.loadMessages('@j-schreiber/sf-plugin', 'garbagecollection');
 
-export default class GarbageCollector extends EventEmitter {
+export default class GarbageCollector extends EventEmitter<GarbageCollectorEvents> {
   private readonly toolingObjectsRunner: QueryRunner;
   private readonly toolingApiCache: ToolingApiConnection;
   private readonly devhubQueryRunner?: QueryRunner;
@@ -46,7 +46,7 @@ export default class GarbageCollector extends EventEmitter {
   public async export(filter?: GarbageFilter): Promise<PackageGarbageResult> {
     const bin = new TrashBin(this.targetOrgConnection);
     bin.on('resolve', (payload: CommandStatusEvent) => {
-      this.emitResolveStatus(payload.message!);
+      this.emitInfo(payload.message!);
     });
     this.parseInputs(filter);
     const members = await this.fetchPackageMembers2(filter);
@@ -59,16 +59,10 @@ export default class GarbageCollector extends EventEmitter {
 
   private parseInputs(filter?: GarbageFilter): void {
     if (filter?.packages && filter.packages.length > 0) {
-      this.emit('resolveMemberStatus', {
-        status: ProcessingStatus.InProgress,
-        message: messages.getMessage('infos.packages-filter-active', [filter.packages.join(',')]),
-      });
+      this.emitInfo(messages.getMessage('infos.packages-filter-active', [filter.packages.join(',')]));
     }
     if (filter?.includeOnly && filter.includeOnly.length > 0) {
-      this.emit('resolveMemberStatus', {
-        status: ProcessingStatus.InProgress,
-        message: messages.getMessage('infos.metadata-filter-active', [filter.includeOnly.join(',')]),
-      });
+      this.emitInfo(messages.getMessage('infos.metadata-filter-active', [filter.includeOnly.join(',')]));
     }
   }
 
@@ -123,15 +117,10 @@ export default class GarbageCollector extends EventEmitter {
       names.forEach((name) => {
         const matches = installed.filter((pkg) => matchesNameOrNamespace(pkg.SubscriberPackage, name));
         if (matches.length === 0) {
-          this.emitResolveStatus(
-            messages.getMessage('warnings.failed-to-resolve-package-name', [
-              name,
-              this.targetOrgConnection.getUsername(),
-            ])
-          );
+          this.emitWarning('warnings.failed-to-resolve-package-name', [name, this.targetOrgConnection.getUsername()]);
         }
         matches.forEach((pkg) => {
-          this.emitResolveStatus(messages.getMessage('infos.resolved-package-name', [name, pkg.SubscriberPackageId]));
+          this.emitInfo(messages.getMessage('infos.resolved-package-name', [name, pkg.SubscriberPackageId]));
           subscriberPackageIds.add(pkg.SubscriberPackageId!);
         });
       });
@@ -155,7 +144,7 @@ export default class GarbageCollector extends EventEmitter {
       return resolved;
     }
     if (!this.devhubQueryRunner) {
-      this.emitResolveStatus(messages.getMessage('warnings.no-devhub-for-package-ids', [packageIds.join(', ')]));
+      this.emitWarning('warnings.no-devhub-for-package-ids', [packageIds.join(', ')]);
       return resolved;
     }
     let package2s: Package2[];
@@ -166,25 +155,21 @@ export default class GarbageCollector extends EventEmitter {
     } catch (err) {
       // a sandbox, an org that is not a devhub or a user without packaging permissions
       // cannot query Package2 ("sObject type 'Package2' is not supported")
-      this.emitResolveStatus(
-        messages.getMessage('warnings.devhub-cannot-query-packages', [
-          this.devhubConnection!.getUsername(),
-          packageIds.join(', '),
-          err instanceof Error ? err.message : String(err),
-        ])
-      );
+      Logger.childFromRoot('GarbageCollector').debug(err);
+      this.emitWarning('warnings.devhub-cannot-query-packages', [
+        packageIds.join(', '),
+        this.devhubConnection!.getUsername(),
+      ]);
       return resolved;
     }
     package2s.forEach((p2) => {
-      this.emitResolveStatus(messages.getMessage('infos.resolved-package-id', [p2.Id, p2.SubscriberPackageId]));
+      this.emitInfo(messages.getMessage('infos.resolved-package-id', [p2.Id, p2.SubscriberPackageId]));
       resolved.set(p2.Id, p2.SubscriberPackageId);
     });
     packageIds
       .filter((id) => !resolved.has(id))
       .forEach((id) => {
-        this.emitResolveStatus(
-          messages.getMessage('warnings.failed-to-resolved-package-id', [id, this.devhubConnection!.getUsername()])
-        );
+        this.emitWarning('warnings.failed-to-resolved-package-id', [id, this.devhubConnection!.getUsername()]);
       });
     return resolved;
   }
@@ -197,11 +182,12 @@ export default class GarbageCollector extends EventEmitter {
     }
   }
 
-  private emitResolveStatus(message: string): void {
-    this.emit('resolveMemberStatus', {
-      status: ProcessingStatus.InProgress,
-      message,
-    });
+  private emitWarning(key: string, tokens: Array<string | undefined>): void {
+    this.emit('warning', messages.getMessage(key, tokens));
+  }
+
+  private emitInfo(message: string): void {
+    this.emit('info', message);
   }
 }
 

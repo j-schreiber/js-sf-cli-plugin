@@ -167,22 +167,18 @@ describe('garbage collector', () => {
       $$.apiMocks.PACKAGE_2_MEMBERS = { records: [], totalSize: 0, done: true };
       $$.apiMocks.PACKAGED_FLOWS = { records: [], totalSize: 0, done: true };
       $$.apiMocks.OBSOLETE_FLOW_VERSIONS = { records: [], totalSize: 0, done: true };
-      const resolveListener = $$.coreTestContext.SANDBOX.stub();
+      const warningListener = $$.coreTestContext.SANDBOX.stub();
       const collector = new GarbageCollector(await $$.targetOrg.getConnection(), await $$.devHub.getConnection());
-      collector.addListener('resolveMemberStatus', resolveListener);
+      collector.addListener('warning', warningListener);
 
       // Act
       const result = await collector.export({ packages: ['0Ho000000000001AAA', '0330X0000000000AAA'] });
 
       // Assert
       expect(result.totalDeprecatedComponentCount).to.equal(0);
-      expect(resolveListener.args.flat()).to.deep.include({
-        message: messages.getMessage('warnings.failed-to-resolved-package-id', [
-          '0Ho000000000001AAA',
-          $$.devHub.username,
-        ]),
-        status: 1,
-      });
+      expect(warningListener.args.flat()).to.deep.equal([
+        messages.getMessage('warnings.failed-to-resolved-package-id', ['0Ho000000000001AAA', $$.devHub.username]),
+      ]);
     });
 
     it('warns and resolves alias as package name if the devhub cannot query Package2', async () => {
@@ -196,9 +192,9 @@ describe('garbage collector', () => {
       $$.coreTestContext.SANDBOX.stub(devhubCon.tooling, 'query').rejects(
         new Error("sObject type 'Package2' is not supported.")
       );
-      const resolveListener = $$.coreTestContext.SANDBOX.stub();
+      const warningListener = $$.coreTestContext.SANDBOX.stub();
       const collector = new GarbageCollector(await $$.targetOrg.getConnection(), devhubCon);
-      collector.addListener('resolveMemberStatus', resolveListener);
+      collector.addListener('warning', warningListener);
 
       // Act
       const result = await collector.export({
@@ -208,14 +204,9 @@ describe('garbage collector', () => {
 
       // Assert
       expect(result.totalDeprecatedComponentCount).to.equal(2);
-      expect(resolveListener.args.flat()).to.deep.include({
-        message: messages.getMessage('warnings.devhub-cannot-query-packages', [
-          $$.devHub.username,
-          '0Ho000000000001AAA',
-          "sObject type 'Package2' is not supported.",
-        ]),
-        status: 1,
-      });
+      expect(warningListener.args.flat()).to.deep.equal([
+        messages.getMessage('warnings.devhub-cannot-query-packages', ['0Ho000000000001AAA', $$.devHub.username]),
+      ]);
     });
 
     it('resolves alias as package name if the devhub does not own the package', async () => {
@@ -297,19 +288,18 @@ describe('garbage collector', () => {
       $$.apiMocks.PACKAGED_FLOWS = { records: [], totalSize: 0, done: true };
       $$.apiMocks.OBSOLETE_FLOW_VERSIONS = { records: [], totalSize: 0, done: true };
       $$.apiMocks.PACKAGE_2_MEMBERS = parseMockResult<Package2Member>('package-members/mixed-with-package-infos.json');
-      const resolveListener = $$.coreTestContext.SANDBOX.stub();
+      const warningListener = $$.coreTestContext.SANDBOX.stub();
       const collector = new GarbageCollector(await $$.targetOrg.getConnection());
-      collector.addListener('resolveMemberStatus', resolveListener);
+      collector.addListener('warning', warningListener);
 
       // Act
       const result = await collector.export({ packages: ['My Test Package', '0Ho000000000001AAA'] });
 
       // Assert
       expect(result.totalDeprecatedComponentCount).to.equal(2);
-      expect(resolveListener.args.flat()).to.deep.include({
-        message: messages.getMessage('warnings.no-devhub-for-package-ids', ['0Ho000000000001AAA']),
-        status: 1,
-      });
+      expect(warningListener.args.flat()).to.deep.equal([
+        messages.getMessage('warnings.no-devhub-for-package-ids', ['0Ho000000000001AAA']),
+      ]);
     });
 
     it('throws if only package ids (0Ho) are filtered without a devhub', async () => {
@@ -522,23 +512,21 @@ describe('garbage collector', () => {
 
     it('emits events with details when resolving with metadata type filter', async () => {
       // Arrange
-      const resolveListener = $$.coreTestContext.SANDBOX.stub();
+      const infoListener = $$.coreTestContext.SANDBOX.stub();
 
       // Act
       const collector = new GarbageCollector(await $$.targetOrg.getConnection());
-      collector.addListener('resolveMemberStatus', resolveListener);
+      collector.addListener('info', infoListener);
       // the default filtered entities are mocked in $$.FILTERED_ENTITY_DEFINITIONS
       await collector.export({ includeOnly: ['ExternalString', 'CompanyData__mdt', 'Layout'] });
 
       // Assert
-      expect(resolveListener.callCount).to.equal(4);
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-      expect(resolveListener.args.flat()[0].message).to.contain('ExternalString,CompanyData__mdt,Layout');
-      expect(resolveListener.args.flat()[1]).to.deep.contain({ message: 'Resolving 2 ExternalStrings (101)' });
-      expect(resolveListener.args.flat()[2]).to.deep.contain({ message: 'Resolving 2 Layouts (00h)' });
-      expect(resolveListener.args.flat()[3]).to.deep.contain({
-        message: 'Resolving 7 CompanyData__mdt (m00) as CustomMetadata records.',
-      });
+      expect(infoListener.args.flat()).to.deep.equal([
+        messages.getMessage('infos.metadata-filter-active', ['ExternalString,CompanyData__mdt,Layout']),
+        'Resolving 2 ExternalStrings (101)',
+        'Resolving 2 Layouts (00h)',
+        'Resolving 7 CompanyData__mdt (m00) as CustomMetadata records.',
+      ]);
     });
   });
 });

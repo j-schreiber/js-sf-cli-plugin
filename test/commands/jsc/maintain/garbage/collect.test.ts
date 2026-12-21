@@ -5,7 +5,6 @@ import { stubSfCommandUx } from '@salesforce/sf-plugins-core';
 import { SfError } from '@salesforce/core';
 import { XMLParser } from 'fast-xml-parser';
 import JscMaintainGarbageCollect from '../../../../../src/commands/jsc/maintain/garbage/collect.js';
-import { CommandStatusEvent, ProcessingStatus } from '../../../../../src/common/comms/processingEvents.js';
 import { GarbageCollector } from '../../../../../src/garbage-collection/index.js';
 import type { PackageManifestObject } from '../../../../../src/garbage-collection/types.js';
 import type { PackageGarbageResult } from '../../../../../src/garbage-collection/types.js';
@@ -143,10 +142,7 @@ describe('jsc maintain garbage collect', () => {
     collectorStub.export.callsFake(() => {
       // have not been able to actually emit an event that is captured
       // by the listener in collect.ts
-      collectorStub.emit('resolveMemberStatus', {
-        message: 'Test Event',
-        status: ProcessingStatus.InProgress,
-      } as CommandStatusEvent);
+      collectorStub.emit('info', 'Test Event');
       return Promise.resolve(MOCK_GARBAGE_RESULT);
     });
     $$.SANDBOX.stub(GarbageCollector, 'newInstance').returns(collectorStub);
@@ -290,6 +286,10 @@ describe('jsc maintain garbage collect', () => {
       expect(error).to.be.instanceOf(SfError);
       expect((error as SfError).name).to.equal('NoPackageResolved');
     }
+    // warnings are shown as warnings, not as regular logs
+    expect(sfCommandStubs.warn.args.flat()).to.deep.equal([
+      'Could not resolve package ids without a DevHub: 0Ho6f000000TN1eCAG.',
+    ]);
   });
 
   it('with package filter > target org is no devhub and supplies devhub > passes devhub to garbage collector', async () => {

@@ -75,3 +75,10 @@ export type GarbageFilter = {
    */
   packageAliases?: Record<string, string>;
 };
+
+export type GarbageCollectorEvents = {
+  /** Progress while resolving garbage. */
+  info: [message: string];
+  /** Problems the user should know about, e.g. packages of the filter that cannot be resolved. */
+  warning: [message: string];
+};
