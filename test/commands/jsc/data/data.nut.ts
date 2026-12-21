@@ -6,9 +6,12 @@ import { SfError } from '@salesforce/core';
 import { execCmd, TestSession } from '@salesforce/cli-plugins-testkit';
 import { JscDataExportResult } from '../../../../src/commands/jsc/data/export.js';
 import { MigrationPlanObjectQueryResult } from '../../../../src/types/migrationPlanObjectData.js';
+import type { DataMigrateResult } from '../../../../src/data-migration/types.js';
 
 const scratchOrgAlias = 'TestTargetOrg';
 const projectName = 'test-sfdx-project';
+// resolved before the test session changes the working directory
+const batchSourceDir = path.resolve('test', 'data', 'data-migration', 'batch-source');
 
 describe('jsc data NUTs*', () => {
   let session: TestSession;
@@ -127,6 +130,37 @@ describe('jsc data NUTs*', () => {
     expect(objectResult.files.length).to.equal(0, 'result created files');
     expect(objectResult.executedFullQueryStrings.length).to.equal(0, 'result queries executed');
   }
+
+  describe('data migrate', () => {
+    it('deploys, runs and deletes batch job', () => {
+      // Act
+      const result = execCmd<DataMigrateResult>(
+        `jsc:data:migrate -o ${scratchOrgAlias} -s ${batchSourceDir} -c JscMigrateAccountsBatch --scope 1 --clean-batch-files --no-prompt --json`,
+        { ensureExitCode: 0 }
+      ).jsonOutput?.result;
+
+      // Assert
+      expect(result?.status).to.equal('Success', JSON.stringify(result));
+      expect(result?.job?.Status).to.equal('Completed');
+      expect(result?.cleanup?.success).to.be.true;
+      const classes = execCmd<QueryResult<Record>>(
+        `data:query -q "SELECT Id FROM ApexClass WHERE Name LIKE 'JscMigrateAccountsBatch%'" -o ${scratchOrgAlias} --json`,
+        { ensureExitCode: 0, cli: 'sf' }
+      ).jsonOutput?.result;
+      expect(classes?.totalSize).to.equal(0, 'batch source deleted');
+    });
+
+    it('fails if batch class does not exist', () => {
+      // Act
+      const output = execCmd<DataMigrateResult>(
+        `jsc:data:migrate -o ${scratchOrgAlias} -c JscDoesNotExistBatch --no-prompt --json`,
+        { ensureExitCode: 1 }
+      ).jsonOutput;
+
+      // Assert
+      expect(output?.message).to.include('JscDoesNotExistBatch');
+    });
+  });
 
   function parseExportedRecords(filePath: string): QueryResult<Record> {
     return JSON.parse(
